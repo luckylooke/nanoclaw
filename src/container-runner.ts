@@ -1622,6 +1622,19 @@ function runGroupImageJob(agentGroupId: string, job: () => Promise<void>): Promi
   return next;
 }
 
+// SEC-M8: validate package names to prevent shell injection via DB-sourced values.
+const APT_PKG_RE  = /^[a-z0-9][a-z0-9_.+:-]*$/;
+const NPM_PKG_RE  = /^(?:@[a-z0-9_-]+\/)?[a-z0-9][a-z0-9_.+-]*(?:@[a-z0-9._~^<>=*|-]+)?$/;
+
+function assertSafePackages(apt: string[], npm: string[]): void {
+  for (const p of apt) {
+    if (!APT_PKG_RE.test(p)) throw new Error('Invalid apt package name rejected: ' + JSON.stringify(p));
+  }
+  for (const p of npm) {
+    if (!NPM_PKG_RE.test(p)) throw new Error('Invalid npm package name rejected: ' + JSON.stringify(p));
+  }
+}
+
 /** Build a per-agent-group Docker image with custom packages. */
 export function buildAgentGroupImage(agentGroupId: string): Promise<void> {
   return runGroupImageJob(agentGroupId, () => buildAgentGroupImageNow(agentGroupId));
@@ -1733,6 +1746,7 @@ async function buildAgentGroupImageNow(agentGroupId: string, { pin = true } = {}
   if (aptPackages.length === 0 && npmPackages.length === 0) {
     throw new Error('No packages to install. Use install_packages first.');
   }
+  assertSafePackages(aptPackages, npmPackages);
 
   // Image building is not on the runtime path (drivers never build) and shells
   // the local Docker daemon. Both call sites gate on the `imageBuild`
