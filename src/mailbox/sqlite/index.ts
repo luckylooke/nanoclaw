@@ -11,7 +11,9 @@ import {
   getContainerState,
   getDeliveredIds,
   getDueOutboundMessages,
+  getInboundContentById,
   getInboundSourceSessionId,
+  getLatestTriggerText,
   getMessageForRetry,
   getMostRecentPeerSourceSessionId,
   getProcessingClaims,
@@ -216,6 +218,8 @@ export function wrapSqliteInbound(db: Database.Database, nextSequence = () => ne
     markDelivered: (messageOutId, platformMessageId) => markDelivered(db, messageOutId, platformMessageId),
     markDeliveryFailed: (messageOutId) => markDeliveryFailed(db, messageOutId),
     getInboundSourceSessionId: (messageId) => getInboundSourceSessionId(db, messageId),
+    getLatestTriggerText: () => getLatestTriggerText(db),
+    getInboundContentById: (messageId) => getInboundContentById(db, messageId),
     getMostRecentPeerSourceSessionId: (peerAgentGroupId) => getMostRecentPeerSourceSessionId(db, peerAgentGroupId),
     hasMessagesFromOtherAgents: (selfAgentGroupId) =>
       db
