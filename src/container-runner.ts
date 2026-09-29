@@ -348,6 +348,7 @@ async function retryPendingAdoption(sessionId: string): Promise<boolean> {
       key: snapshot.handle.key,
       runtimeIdentity: gatewayRuntimeIdentity(snapshot.handle.key),
       groupName: group.name,
+      groupFolder: group.folder,
       containerName: snapshot.handle.name,
       capabilities: driver.capabilities(),
     });
@@ -508,6 +509,7 @@ async function spawnContainer(session: Session): Promise<void> {
     }),
     groupName: agentGroup.name,
     provider,
+    groupFolder: agentGroup.folder,
     containerName,
     capabilities: driver.capabilities(),
   });
