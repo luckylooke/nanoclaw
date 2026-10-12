@@ -28,7 +28,7 @@ import {
   getMessagingGroupAgents,
   getMessagingGroupWithAgentCount,
 } from './db/messaging-groups.js';
-import { findSessionForAgent } from './db/sessions.js';
+import { findSessionForAgent, threadEverEngaged } from './db/sessions.js';
 import { backfillSession, fanInboundMessage } from './modules/cross-session-context/index.js';
 import { gatherWakeContext, takeWriteTurn } from './wake-context.js';
 import { startTypingRefresh, stopTypingRefresh } from './modules/typing/index.js';
@@ -475,8 +475,9 @@ export async function routeInbound(event: InboundEvent): Promise<void> {
  *                      the disambiguator as the regex.
  *   'mention-sticky' — platform mention OR this agent was already woken
  *                      in an active per-thread session for (agent, mg,
- *                      thread). A session that holds only accumulated
- *                      chatter does not count.
+ *                      thread), or (FORK) had a session on the thread that
+ *                      the nightly reset closed. A session that holds only
+ *                      accumulated chatter does not count.
  */
 async function evaluateEngage(
   agent: MessagingGroupAgent,
@@ -502,9 +503,12 @@ async function evaluateEngage(
       if (isMention) return true;
       if (mg.is_group === 0) return false; // DMs never use mention-sticky sensibly
       const existing = await findSessionForAgent(agent.agent_group_id, mg.id, threadId);
-      if (!existing) return false;
-      // An inbox with no evidence (e.g. after a folder reset) keeps the thread active.
-      return (await inboxWakeEvidence(agent.agent_group_id, existing.id)) !== 'chatter';
+      if (existing) {
+        // An inbox with no evidence (e.g. after a folder reset) keeps the thread active.
+        return (await inboxWakeEvidence(agent.agent_group_id, existing.id)) !== 'chatter';
+      }
+      // FORK: the nightly session reset must not unsubscribe a thread the agent was in.
+      return threadId !== null && (await threadEverEngaged(agent.agent_group_id, mg.id, threadId));
     }
     default:
       // Unrecognized engage_mode (e.g. stale data from a past CLI version,
