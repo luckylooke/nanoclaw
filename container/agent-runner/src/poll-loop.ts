@@ -31,6 +31,7 @@ import {
   type RoutingContext,
 } from './formatter.js';
 import { stripHarnessTagArtifacts } from './harness-tag-strip.js';
+import { chatRowWrittenSince, turnEnded } from './ext/seams.js'; // EXT-SEAM
 import { isUploadTraceCommand, uploadTrace } from './upload-trace.js';
 import type { AgentProvider, AgentQuery, ProviderEvent, ProviderExchange } from './providers/types.js';
 import type { ProviderRuntimeContract } from './provider-contracts/registry.js';
@@ -703,6 +704,7 @@ export async function processQuery(
         // genuinely re-sending the same body still delivers. The assembly
         // buffer dies with the turn: a fragment that never closed is not
         // carried into the next turn — the wrap-nudge owns that case.
+        await turnEnded({ routing, delivered: midTurnSent > 0 || chatRowWrittenSince(turnStartSeq) }); // EXT-SEAM
         midTurnSent = 0;
         midTurnReplied = 0;
         turnStartSeq = maxOutboundSeq();
