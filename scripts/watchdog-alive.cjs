@@ -65,6 +65,9 @@ const WATCHED = [
   'tools/maint/backup-gc.js',
   'tools/memory/memory-watch.js',
   'tools/dashboard/server.js',
+  // Re-applies tailscale serve/funnel every 5 min (systemd user timer): it decides what
+  // is published on the public Funnel, so a silent change could expose a port.
+  'tools/tailscale/ensure-serve.js',
   'tools/otel/collector.js',
   // The forwarder that makes a dev server visible to the agent containers. It is
   // silent when it works, and an agent whose screenshots stop resolving has no
