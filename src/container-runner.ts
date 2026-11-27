@@ -24,11 +24,10 @@ import {
   INSTALL_SLUG,
   TIMEZONE,
 } from './config.js';
-import { CONTAINER_PLUGINS_DIR, materializeContainerJson, CONTAINER_TOOL_PROXY_SOCK_DIR } from './container-config.js';
-import { getAllContainerConfigs } from './db/container-configs.js';
+import { CONTAINER_PLUGINS_DIR, materializeContainerJson } from './container-config.js';
+import { getAllContainerConfigs, getContainerConfig } from './db/container-configs.js';
 import { contributedSpawnMounts, contributedSpawnTuning } from './ext/seams.js'; // EXT-SEAM
 import { assertSafePackages } from './ext/package-validation.js'; // EXT-SEAM
-import { getContainerConfig } from './db/container-configs.js';
 import { updateContainerConfigScalars } from './db/container-configs.js';
 import { CONTAINER_RUNTIME_BIN } from './container-runtime.js';
 import { composeGroupProjectDoc, DEFAULT_PROJECT_DOC } from './project-doc-compose.js';
