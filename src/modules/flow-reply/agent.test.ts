@@ -18,6 +18,7 @@ import {
   cancelJob,
   dispatch,
   DispatchError,
+  handOver,
   nudgeText,
   onAgentMessage,
   SILENT_MS,
@@ -115,6 +116,48 @@ describe('dispatch', () => {
     await expect(dispatch({ key: 'abcd1234', agent: 'dev-game', text: 'x' }, d)).rejects.toThrow(/not wired/);
     await expect(dispatch({ key: 'abcd1234', agent: 'dev-web', text: '' }, d)).rejects.toThrow(/text is required/);
     expect(deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe('hand-over', () => {
+  const GROUP = {
+    channel_type: 'slack',
+    platform_id: 'slack:C0MAIN',
+    thread_id: 'slack:C0MAIN:1791.1',
+    text: 'Napíš mi básničku',
+  };
+  const handDeps = (group: unknown = { instance: 'slack' }) => {
+    const { d, route } = deps();
+    return { route, h: { ownerHandle: d.ownerHandle, route: d.route, lookupGroup: vi.fn(async () => group as never) } };
+  };
+
+  it("routes the text to the channel's agent on the given thread, in the owner's name, as a mention", async () => {
+    const { h, route } = handDeps();
+    expect(await handOver(GROUP, h)).toEqual({ thread_id: 'slack:C0MAIN:1791.1' });
+    const event = route.mock.calls[0][0];
+    expect(event).toMatchObject({
+      channelType: 'slack',
+      platformId: 'slack:C0MAIN',
+      threadId: 'slack:C0MAIN:1791.1',
+      instance: 'slack',
+    });
+    expect(event.message).toMatchObject({ isMention: true, isGroup: true });
+    expect(JSON.parse(event.message.content)).toMatchObject({ text: 'Napíš mi básničku', senderId: 'U0B65PNMT0C' });
+  });
+
+  it('a DM is not a group', async () => {
+    const { h, route } = handDeps();
+    await handOver({ ...GROUP, platform_id: 'slack:D0DM', thread_id: 'slack:D0DM:1.1' }, h);
+    expect(route.mock.calls[0][0].message.isGroup).toBe(false);
+  });
+
+  it('refuses a missing thread, empty text, an unknown or denied group, before routing anything', async () => {
+    const { h, route } = handDeps();
+    await expect(handOver({ ...GROUP, thread_id: '' }, h)).rejects.toThrow(/thread_id are required/);
+    await expect(handOver({ ...GROUP, text: ' ' }, h)).rejects.toThrow(/text is required/);
+    await expect(handOver(GROUP, handDeps(null).h)).rejects.toThrow(/no known messaging group/);
+    await expect(handOver(GROUP, handDeps({ denied_at: '2026-01-01' }).h)).rejects.toThrow(/denied/);
+    expect(route).not.toHaveBeenCalled();
   });
 });
 

@@ -11,6 +11,7 @@
  *   POST /flow-agent/dispatch hand a phase to a dev agent (agent.ts)
  *   POST /flow-agent/job      the state of that hand-off
  *   POST /flow-agent/cancel   tell the agent its task was cancelled and close the job
+ *   POST /flow-agent/hand-over give a message to the channel's own agent, in the owner's name (agent.ts)
  *
  * Reply: the flow gets the inbound message with its address — channel_type,
  * platform_id, thread_id, instance — and hands it back with the text. The
@@ -47,10 +48,12 @@ import {
   cancelJob,
   dispatch,
   DispatchError,
+  handOver,
   onAgentMessage,
   sweepSilentJobs,
   type AgentChannel,
   type DispatchDeps,
+  type HandOverDeps,
 } from './agent.js';
 import { isMaintenance } from '../../maintenance.js';
 import { makeContinuationInterceptor } from './continuation.js';
@@ -290,16 +293,19 @@ export function makeFlowTaskHandler(getStore: () => FlowTaskStore) {
   };
 }
 
-export function makeFlowAgentHandler(deps: DispatchDeps) {
+const AGENT_ROUTES = ['/flow-agent/dispatch', '/flow-agent/cancel', '/flow-agent/hand-over'];
+
+export function makeFlowAgentHandler(deps: DispatchDeps & HandOverDeps) {
   return async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
     const route = (req.url || '').split('?')[0];
-    if (route !== '/flow-agent/dispatch' && route !== '/flow-agent/cancel') {
+    if (!AGENT_ROUTES.includes(route)) {
       return send(res, 404, { ok: false, error: 'not found' });
     }
     const body = await admit(req, res);
     if (!body) return;
     try {
       if (route === '/flow-agent/cancel') return send(res, 200, { ok: true, ...(await cancelJob(body, deps)) });
+      if (route === '/flow-agent/hand-over') return send(res, 200, { ok: true, ...(await handOver(body, deps)) });
       return send(res, 200, { ok: true, ...(await dispatch(body, deps)) });
     } catch (err) {
       if (err instanceof DispatchError) return send(res, err.status, { ok: false, error: err.message });
@@ -367,10 +373,11 @@ export function startFlowReplyServer(port = FLOW_REPLY_PORT): http.Server {
     agentChannel,
     ownerHandle,
     route: routeInbound,
+    lookupGroup: getMessagingGroupByPlatform,
   });
   server = http.createServer((req, res) => {
     const route = (req.url || '').split('?')[0];
-    if (route === '/flow-agent/dispatch' || route === '/flow-agent/cancel') return void agents(req, res);
+    if (AGENT_ROUTES.includes(route)) return void agents(req, res);
     const isTask = route.startsWith('/flow-task/') || route.startsWith('/flow-trace/') || route === '/flow-agent/job';
     void (isTask ? tasks(req, res) : reply(req, res));
   });

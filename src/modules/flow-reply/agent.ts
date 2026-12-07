@@ -178,6 +178,70 @@ export async function dispatch(
   return { thread_id: threadId, platform_id: channel.platform_id, message_id: ts ?? null };
 }
 
+export interface HandOverDeps {
+  ownerHandle: DispatchDeps['ownerHandle'];
+  route: DispatchDeps['route'];
+  /** The messaging group the text goes to: it must exist and be neither denied nor detached. */
+  lookupGroup: (
+    channelType: string,
+    platformId: string,
+    instance?: string,
+  ) => Promise<{ denied_at?: unknown; detached_at?: unknown; instance?: string | null } | null | undefined>;
+}
+
+/**
+ * Hand a message to whichever agent serves its channel, as if the owner had written it there
+ * (POST /flow-agent/hand-over { channel_type, platform_id, thread_id, instance?, text }).
+ *
+ * The process controller (agent-system tools/process) uses it when a [flow] message is a task
+ * no process covers and the person answers "yes, do it outside a process" (Ctibor, 2026-12-07):
+ * the original text goes to the channel's agent on the question's thread. No job, no marker —
+ * from here on the thread is an ordinary agent conversation. The controller closes its waiting
+ * task first, so the flow inbound does not take this message back.
+ */
+export async function handOver(
+  body: { channel_type?: unknown; platform_id?: unknown; thread_id?: unknown; instance?: unknown; text?: unknown },
+  deps: HandOverDeps,
+): Promise<{ thread_id: string }> {
+  const s = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  const channelType = s(body.channel_type);
+  const platformId = s(body.platform_id);
+  const threadId = s(body.thread_id);
+  const text = typeof body.text === 'string' ? body.text : '';
+  if (!channelType || !platformId || !threadId)
+    throw new DispatchError('channel_type, platform_id and thread_id are required', 400);
+  if (!text.trim() || text.length > MAX_BRIEF)
+    throw new DispatchError(`text is required, at most ${MAX_BRIEF} characters`, 400);
+  const group = await deps.lookupGroup(channelType, platformId, s(body.instance) ?? undefined);
+  if (!group) throw new DispatchError(`no known messaging group ${channelType} ${platformId}`, 404);
+  if (group.denied_at || group.detached_at) throw new DispatchError('messaging group is denied or detached', 403);
+  const owner = await deps.ownerHandle();
+  if (!owner) throw new DispatchError('no owner to hand the message over in the name of', 409);
+
+  await deps.route({
+    channelType,
+    instance: group.instance ?? s(body.instance) ?? channelType,
+    platformId,
+    threadId,
+    message: {
+      id: `flow-handover-${Date.now()}`,
+      kind: 'chat-sdk',
+      content: JSON.stringify({
+        text,
+        author: { userId: owner, fullName: 'Flow (for the owner)' },
+        senderId: owner,
+        sender: 'Flow',
+      }),
+      timestamp: new Date().toISOString(),
+      isMention: true,
+      // Slack DM channels are D…; everything else the bot sits in is a group.
+      isGroup: !/^slack:D/.test(platformId),
+    },
+  });
+  log.info('Flow message handed over to the channel agent', { platformId, thread: threadId, chars: text.length });
+  return { thread_id: threadId };
+}
+
 /**
  * The person cancelled the task while the agent was on it: say so in the job's
  * thread and close the job. Two test threads on the same topic got answered in
