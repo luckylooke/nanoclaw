@@ -29,9 +29,9 @@ node /workspace/extra/tools/gcal/gcal.js update <eventId> '{"summary":"New title
 node /workspace/extra/tools/gcal/gcal.js delete <eventId>
 
 # NOTE: delete is a guarded destructive action. The first `delete` call returns
-# {"requires_confirmation":true, "dry_run": <the event>, "confirm_token": "..."} and does
-# NOT delete. Show the user the event from dry_run, get their OK, then re-run WITH the token:
-#   node /workspace/extra/tools/gcal/gcal.js delete <eventId> --confirm <confirm_token>
+# {"requires_confirmation":true, "dry_run": <the event>, "approval_id": "..."}, asks Ctibor
+# in his Slack DM, and does NOT delete. After he has reacted ✅ there, re-run:
+#   node /workspace/extra/tools/gcal/gcal.js delete <eventId> --confirm <approval_id>
 ```
 
 ## Rules
