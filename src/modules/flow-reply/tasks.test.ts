@@ -203,4 +203,18 @@ describe('replyThreadId', () => {
     expect(replyThreadId('cli', 'local', null, 'm1')).toBeNull();
     expect(replyThreadId('slack', 'slack:C1', null, undefined)).toBeNull();
   });
+
+  it('held messages: kept once, oldest first, a corrupt row dropped instead of blocking the rest', () => {
+    const ev = (id: string) => ({ message: { id } });
+    expect(store.hold(ev('a'), '2026-12-12T20:00:00Z')).toBe(true);
+    expect(store.hold(ev('a'), '2026-12-12T20:00:00Z')).toBe(false);
+    expect(store.hold(ev('b'), '2026-12-12T20:01:00Z')).toBe(true);
+    (store as unknown as { db: { prepare: (q: string) => { run: (...a: unknown[]) => void } } }).db
+      .prepare("INSERT INTO flow_held (message_id, event, held_at) VALUES ('c', '{broken', '2026-12-12T19:00:00Z')")
+      .run();
+    expect(store.listHeld<{ message: { id: string } }>().map((h) => h.event.message.id)).toEqual(['a', 'b']);
+    expect(store.failHeld('a')).toBe(1);
+    store.dropHeld('a');
+    expect(store.listHeld().length).toBe(1);
+  });
 });

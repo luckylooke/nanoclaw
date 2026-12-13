@@ -125,6 +125,13 @@ export class FlowTaskStore {
         data      TEXT,
         PRIMARY KEY (run_id, seq)
       );
+
+      CREATE TABLE IF NOT EXISTS flow_held (
+        message_id TEXT PRIMARY KEY,
+        event      TEXT NOT NULL,
+        held_at    TEXT NOT NULL,
+        tries      INTEGER NOT NULL DEFAULT 0
+      );
     `);
     // msg_id / prev_id (2026-10-04): the recorder stamps each delivered message
     // with an id, and Flow copies a message's id into the previd of every message
@@ -438,6 +445,47 @@ export class FlowTaskStore {
 
   noteCallback(key: string, outcome: string): void {
     this.db.prepare('UPDATE flow_jobs SET callback = ? WHERE key = ?').run(outcome.slice(0, 500), key);
+  }
+
+  // Held messages (2026-12-13): a "[flow]" message, or a reply on a waiting task's thread, that arrived
+  // during maintenance. Kept here instead of in an agent's session, so it reaches the flow once the
+  // maintenance is over, not the agent (2026-12-12: a held "[flow]" task was released to the admin
+  // agent, which built and pushed it itself).
+  /** Keep a message for the flow; false when it is already held (the same message delivered twice). */
+  hold(event: { message: { id: string } }, at: string = new Date().toISOString()): boolean {
+    const json = boundedJson(event, 'held message');
+    const r = this.db
+      .prepare('INSERT OR IGNORE INTO flow_held (message_id, event, held_at) VALUES (?, ?, ?)')
+      .run(event.message.id, json, at);
+    return r.changes > 0;
+  }
+
+  /** The held messages, oldest first. A row that no longer parses is dropped, or it would block every one behind it. */
+  listHeld<E = unknown>(): Array<{ event: E; tries: number }> {
+    const rows = this.db
+      .prepare('SELECT message_id, event, tries FROM flow_held ORDER BY held_at, rowid')
+      .all() as Array<{ message_id: string; event: string; tries: number }>;
+    const out: Array<{ event: E; tries: number }> = [];
+    for (const r of rows) {
+      try {
+        out.push({ event: JSON.parse(r.event) as E, tries: r.tries });
+      } catch {
+        this.dropHeld(r.message_id);
+      }
+    }
+    return out;
+  }
+
+  /** One more failed attempt to hand a held message over; the count after it. */
+  failHeld(messageId: string): number {
+    this.db.prepare('UPDATE flow_held SET tries = tries + 1 WHERE message_id = ?').run(messageId);
+    const row = this.db.prepare('SELECT tries FROM flow_held WHERE message_id = ?').get(messageId) as
+      { tries: number } | undefined;
+    return row?.tries ?? 0;
+  }
+
+  dropHeld(messageId: string): void {
+    this.db.prepare('DELETE FROM flow_held WHERE message_id = ?').run(messageId);
   }
 
   close(): void {
