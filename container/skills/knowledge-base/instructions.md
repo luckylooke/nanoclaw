@@ -58,6 +58,16 @@ node /workspace/extra/tool-exec.js rag search "exact term or hard question" --do
 
 `--rerank` retrieves a wider candidate pool (lexical BM25 + vector, fused) and a small model reranks it down to the best `--k`, dropping index/glossary/boilerplate noise. On the retrieval eval it beat the default on every metric (context-precision 0.48 → 0.74). **Cost note:** it makes **one Haiku LLM call per search** (small, but not free, and adds ~1–2s), billed to your agent's normal budget. So use the default for routine checks and reach for `--rerank` only when a lookup is hard or the answer really matters.
 
+### Passage looks cut off: `--expand N` (opt-in)
+
+Each hit is a ~1000-character chunk, and an answer can continue into the next one. When a hit is on topic but stops mid-thought, or the numbers or list you need are missing, repeat the search with `--expand 1`:
+
+```bash
+node /workspace/extra/tool-exec.js rag search "question" --domain <your-domain> --rerank --expand 1
+```
+
+Each `quote` then also contains N neighbouring chunks on each side, from the same source (max 3), and `pages` gives the page span to cite. Ranking does not change, and it costs no model call — only a longer result.
+
 
 ### Follow-up questions: `--rewrite` (opt-in)
 

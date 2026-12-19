@@ -58,6 +58,16 @@ node /workspace/extra/tool-exec.js rag search "hard question" --domain <your-dom
 
 It retrieves a wider BM25+vector pool and reranks to the best `--k`, dropping index/boilerplate noise (context-precision 0.48 → 0.74 on the eval). **Cost:** one small Haiku call per search (~1–2s, billed to your budget) — use it only when a lookup is hard or the answer matters; the default is free.
 
+### Passage looks cut off: `--expand N` (opt-in)
+
+When a hit is on topic but stops mid-thought, or the numbers or list you need are missing, repeat the search with `--expand 1`:
+
+```bash
+node /workspace/extra/tool-exec.js rag search "question" --domain <your-domain> --rerank --expand 1
+```
+
+Each `quote` then also contains N neighbouring chunks on each side, from the same source (max 3), and `pages` gives the page span to cite. Ranking does not change, and it costs no model call.
+
 
 ### Follow-up questions: `--rewrite` (opt-in)
 
