@@ -74,6 +74,7 @@ function formatDestinationNames(names: string[]): string {
 }
 
 if (import.meta.main) {
+  await import('./mailbox/compose.js'); // EXT-SEAM: a separate process, so it registers its own mailbox
   const names = getAllDestinations().map((destination) => destination.name);
   console.log(buildCompactInstructions(names, getTaskSeriesId()));
 }
