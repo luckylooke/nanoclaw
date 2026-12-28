@@ -63,6 +63,8 @@ const WATCHED = [
   'tools/nanoclaw-upstream-check.js',
   'tools/drift/drift-watch.js',
   'tools/maint/backup-gc.js',
+  'tools/maint/state-backup.js',
+  'tools/maint/docker-gc.js',
   'tools/memory/memory-watch.js',
   'tools/dashboard/server.js',
   // Re-applies tailscale serve/funnel every 5 min (systemd user timer): it decides what
@@ -91,6 +93,8 @@ const WATCHED = [
   // hook): it holds the Slack token and writes to the agents' calendar.
   'tools/study/study.js',
   'tools/study/lib.js',
+  // The daily training message (cron every 15 min): it posts to Slack.
+  'tools/fitness/fitness.js',
   'tool-proxy/daemon.js',
   'tool-proxy/tool-exec.js',
   // SEC-AI2: holds the shared bearer token host-side and stamps each call's
