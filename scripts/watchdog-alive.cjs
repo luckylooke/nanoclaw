@@ -65,6 +65,7 @@ const WATCHED = [
   'tools/maint/backup-gc.js',
   'tools/maint/state-backup.js',
   'tools/maint/docker-gc.js',
+  'tools/maint/diary-repo.js',
   'tools/memory/memory-watch.js',
   'tools/dashboard/server.js',
   // Re-applies tailscale serve/funnel every 5 min (systemd user timer): it decides what
